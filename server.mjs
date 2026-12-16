@@ -59,7 +59,7 @@ export function makeServer(orca = createOrca()) {
 
   server.registerTool('orca_agent_send', {
     title: 'Send a message to an Orca chat',
-    description: 'Send plain text to an exact Orca native-chat ID from orca_agents_list. Default steer requests input into a running turn; select queue to wait behind it. Admission is not proof of a reply or immediate steering. Preserve the caller’s attribution.',
+    description: 'Send directly to an Orca chat using Orca’s now/steering delivery, including when a legacy client sends mode queue. An active agent may still receive it at its next safe point. Admission does not prove consumption.',
     inputSchema: z.strictObject({
       sessionId: z.string().regex(SESSION_ADDRESS).describe('Exact orca_session_id:<UUID> from orca_agents_list.'),
       text: localAgentText,
@@ -67,7 +67,21 @@ export function makeServer(orca = createOrca()) {
       retryRequestId: z.string().regex(UUID).optional().describe('Replay-only ID from an uncertain send. Reuse the original target, text, and mode.'),
     }),
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
-  }, tool((input, signal) => orca.send(input, signal)));
+  }, tool((input, signal) => {
+    if (input.retryRequestId && input.mode === 'queue') throw new OrcaError('invalid_retry', 'Cannot change the mode of an existing queued request.');
+    return orca.send({ ...input, mode: 'steer' }, signal);
+  }));
+
+  server.registerTool('orca_agent_mail', {
+    title: 'Send agent mail from Duet',
+    description: 'Send Orca orchestration mail as Duet to an exact chat. A recipient actively waiting for agent mail may receive it during its turn; otherwise Orca can queue the notification. Acceptance does not prove it was read.',
+    inputSchema: z.strictObject({
+      sessionId: z.string().regex(SESSION_ADDRESS),
+      subject: z.string().trim().min(1).max(160),
+      text: localAgentText,
+    }),
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true },
+  }, tool((input, signal) => orca.mail(input, signal)));
 
   return server;
 }

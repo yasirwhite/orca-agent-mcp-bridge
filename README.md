@@ -2,12 +2,14 @@
 
 An MCP bridge for listing and messaging existing [Orca](https://github.com/stablyai/orca) coding-agent chats from Claude Duet and other compatible MCP clients, including voice assistants. Orca continues to own the sessions. This project does not provide voice recognition or speech synthesis.
 
-The bridge exposes four tools. `orca_agent_read` retrieves recent message text from a specified session (default 10 entries, maximum 20). `orca_status` checks the local Orca runtime, `orca_agents_list` finds chats across projects, and `orca_agent_send` sends to an exact native-chat session. Sending requests steering by default. A client may explicitly request `queue` to wait behind a running turn. Steering may wait for a safe point or provider support. The receipt confirms admission, not that the agent read or completed the message.
+The bridge exposes five tools. `orca_status` checks the runtime, `orca_agents_list` finds chats, and `orca_agent_read` retrieves recent messages (default 10, maximum 20). `orca_agent_send` requests immediate steering, even when a legacy client specifies queue; an active agent may receive it at a safe point. `orca_agent_mail` sends orchestration mail attributed to Duet: a recipient actively waiting for agent mail can receive it during its turn, otherwise Orca may queue the notification. Acceptance is not proof of consumption.
+
+Agent mail uses the fixed sender name `Duet`; only use that tool for messages genuinely sent on Duet's behalf. It is distinct from composer steering and does not guarantee interruption.
 
 ## Requirements
 
 - Node.js 20 or later and npm.
-- Orca running on the same machine, with its CLI accessible on `PATH`. This bridge expects Orca CLI support for `status`, `agent list`, and `agent send` with JSON output and local environment selection. The implementation has been exercised on Windows. Other platforms are not yet verified.
+- Orca running on the same machine, with its CLI accessible on `PATH`. This bridge expects Orca CLI support for `status`, `agent list`, `agent read`, `agent send`, and `orchestration send` with JSON output and local environment selection. The implementation has been exercised on Windows. Other platforms are not yet verified.
 - An MCP client. Cloud clients need an authenticated HTTPS endpoint as described below.
 
 ## Local setup

@@ -180,6 +180,14 @@ export function createOrca({
           .map((entry) => ({ role: entry.role, text: entry.text, shortened: entry.shortened === true })),
       };
     },
+    async mail({ sessionId, subject, text }, signal) {
+      const result = await run(['orchestration', 'send', '--from', 'Duet', '--to', sessionId,
+        '--subject', subject, '--body', text, '--type', 'question'], signal, true);
+      const messageId = result?.messageId ?? result?.message?.id;
+      if (typeof messageId !== 'string' || !messageId) throw unclearDelivery();
+      return { accepted: true, sessionId, sender: 'Duet', ...(typeof messageId === 'string' ? { messageId } : {}),
+        note: 'Accepted by Orca; delivery may wait until the recipient checks its mailbox or finishes its turn.' };
+    },
     async send(input, signal) {
       const key = input.sessionId.toLowerCase();
       if (activeSends.has(key)) {

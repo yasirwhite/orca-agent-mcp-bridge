@@ -48,7 +48,7 @@ test('publishes typed tools and removes transcript previews and paths from list'
   const { client, close } = await setup(orca);
   context.after(close);
   const listing = await client.listTools();
-  assert.deepEqual(listing.tools.map(({ name }) => name).sort(), ['orca_agent_read', 'orca_agent_send', 'orca_agents_list', 'orca_status']);
+  assert.deepEqual(listing.tools.map(({ name }) => name).sort(), ['orca_agent_mail', 'orca_agent_read', 'orca_agent_send', 'orca_agents_list', 'orca_status']);
   const list = await client.callTool({ name: 'orca_agents_list', arguments: {} });
   const normalized = list.structuredContent;
   assert.equal(normalized.agents[0].sessionId, target);
@@ -59,6 +59,19 @@ test('publishes typed tools and removes transcript previews and paths from list'
   const filtered = await client.callTool({ name: 'orca_agents_list', arguments: { project: 'project A', provider: 'CODEX', state: 'WORKING' } });
   assert.equal(filtered.structuredContent.total, 2);
   assert.equal(filtered.structuredContent.matched, 1);
+});
+
+test('sends agent mail under the Duet identity without exposing the message receipt body', async (context) => {
+  const orca = createOrca({ cli: CLI, profile: PROFILE, execute: async (_bin, args) => {
+    assert.deepEqual(args, ['orchestration', 'send', '--from', 'Duet', '--to', target, '--subject', 'Question', '--body', 'Hello', '--type', 'question', '--environment', 'local', '--json']);
+    return success({ messageId: 'mail-id', body: 'private receipt body' });
+  } });
+  const { client, close } = await setup(orca);
+  context.after(close);
+  const result = await client.callTool({ name: 'orca_agent_mail', arguments: { sessionId: target, subject: 'Question', text: 'Hello' } });
+  assert.equal(result.structuredContent.messageId, 'mail-id');
+  assert.equal(result.structuredContent.sender, 'Duet');
+  assert(!JSON.stringify(result).includes('private receipt body'));
 });
 
 test('reads bounded messages without exposing tools or other fields', async (context) => {
@@ -78,7 +91,7 @@ test('reads bounded messages without exposing tools or other fields', async (con
   assert.equal((await client.callTool({ name: 'orca_agent_read', arguments: { sessionId: target, limit: 21 } })).isError, true);
 });
 
-test('delivers exact argv for queue and explicit steer without interpreting message text as flags', async (context) => {
+test('legacy queue and explicit steer both request direct delivery without interpreting message text as flags', async (context) => {
   const calls = [];
   const orca = createOrca({ cli: CLI, profile: PROFILE, execute: async (bin, args, options) => {
     calls.push(args);
@@ -96,11 +109,11 @@ test('delivers exact argv for queue and explicit steer without interpreting mess
   const common = ['agent', 'send', `--id=${target}`, `--text=${text}`];
   const local = ['--environment', 'local', '--json'];
   assert.deepEqual(calls, [
-    [...common, ...local],
+    [...common, '--now', ...local],
     [...common, '--now', `--retry-request=${requestId}`, ...local],
   ]);
-  assert.equal(queued.structuredContent.mode, 'queue');
-  assert.equal(queued.structuredContent.delivery, 'admitted_queued');
+  assert.equal(queued.structuredContent.mode, 'steer');
+  assert.equal(queued.structuredContent.delivery, 'admitted_submitted');
   const defaultSend = await call({});
   assert.equal(defaultSend.structuredContent.mode, 'steer');
   assert(calls.at(-1).includes('--now'));
@@ -176,7 +189,7 @@ test('loopback HTTP refuses unauthenticated and non-local-origin requests and ex
   const client = new Client({ name: 'http-fixture', version: '1' });
   await client.connect(new StreamableHTTPClientTransport(url, { requestInit: { headers: { authorization } } }));
   try {
-    assert.equal((await client.listTools()).tools.length, 4);
+    assert.equal((await client.listTools()).tools.length, 5);
     const result = await client.callTool({ name: 'orca_status', arguments: {} });
     assert.equal(result.structuredContent.reachable, true);
   } finally {
