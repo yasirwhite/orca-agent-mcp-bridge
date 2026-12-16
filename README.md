@@ -2,7 +2,7 @@
 
 An MCP bridge for listing and messaging existing [Orca](https://github.com/stablyai/orca) coding-agent chats from Claude Duet and other compatible MCP clients, including voice assistants. Orca continues to own the sessions. This project does not provide voice recognition or speech synthesis.
 
-The bridge exposes three tools. `orca_status` checks the local Orca runtime, `orca_agents_list` finds chats across projects, and `orca_agent_send` sends to an exact native-chat session. Sending queues by default. A client may explicitly request `steer` for a running turn. The receipt confirms admission, not that the agent read or completed the message.
+The bridge exposes four tools. `orca_agent_read` retrieves recent message text from a specified session (default 10 entries, maximum 20). `orca_status` checks the local Orca runtime, `orca_agents_list` finds chats across projects, and `orca_agent_send` sends to an exact native-chat session. Sending requests steering by default. A client may explicitly request `queue` to wait behind a running turn. Steering may wait for a safe point or provider support. The receipt confirms admission, not that the agent read or completed the message.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ The HTTP listener binds **only** to `127.0.0.1`, serves `/mcp`, and rejects requ
 
 In a client that supports custom remote MCP servers, add the HTTPS URL and configure the bearer token using its authentication settings. Claude Duet uses connectors from its Claude account; support varies by client and configuration. Test with `orca_status` and `orca_agents_list` before sending. Your computer and Orca must be running.
 
-This server grants its client permission to send instructions to your agents, which can act using their existing permissions. Give access only to clients you trust. The CLI receives message text as process arguments, so do not send secrets through it.
+This server grants its client permission to read recent messages and send instructions to your agents, which can act using their existing permissions. Give access only to clients you trust. The CLI receives message text as process arguments, so do not send secrets through it.
 
 ## Retries
 

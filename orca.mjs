@@ -169,6 +169,17 @@ export function createOrca({
     async agents(filters, signal) {
       return selectAgents(await run(['agent', 'list'], signal), filters);
     },
+    async read({ sessionId, limit }, signal) {
+      const result = await run(['agent', 'read', `--id=${sessionId}`, `--limit=${limit}`], signal);
+      if (!Array.isArray(result?.entries)) throw new OrcaError('unexpected_orca_response', 'Orca did not return conversation entries.');
+      return {
+        sessionId,
+        state: result.state ?? null,
+        limited: result.limited === true,
+        entries: result.entries.filter((entry) => entry.kind === 'message' && typeof entry.text === 'string')
+          .map((entry) => ({ role: entry.role, text: entry.text, shortened: entry.shortened === true })),
+      };
+    },
     async send(input, signal) {
       const key = input.sessionId.toLowerCase();
       if (activeSends.has(key)) {
